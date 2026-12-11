@@ -1,0 +1,5 @@
+name: ServerHostBridge
+version: '1.0.0'
+main: local.serverhost.bridge.ServerHostBridge
+api-version: '26.3'
+description: Local player statistics for Server Host. No network endpoints or commands.

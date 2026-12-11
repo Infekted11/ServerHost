@@ -1,0 +1,24 @@
+{
+  "name": "test-server-host",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local desktop controls for the Paper test server",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test controller.test.cjs services.test.cjs players.test.cjs resources.test.cjs",
+    "package": "electron-packager . 'Server Host' --platform=darwin --arch=arm64 --out=dist --overwrite --ignore='^/(dist|.*\\.test\\.cjs|smoke.cjs)$'",
+    "bridge": "cd bridge && JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home ./mvnw -q -DskipTests package && cp target/server-host-bridge-1.0.0.jar server-host-bridge.jar",
+    "dev": "electron . --dev"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0",
+    "yazl": "^3.3.1"
+  },
+  "dependencies": {
+    "@silentbot1/nat-api": "^0.4.9",
+    "yaml": "^2.9.1",
+    "yauzl": "^3.4.0"
+  }
+}

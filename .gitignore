@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+
+bridge/target/
+
+# Local configuration and generated bridge
+.env
+.env.*
+!.env.example
+/bridge/server-host-bridge.jar
