@@ -1,12 +1,76 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Server Host · Paper server manager</title><link rel="stylesheet" href="site.css">
-<header><a class="brand" href="./">S<b>H</b></a><nav><a href="guide/">Documentation</a><a href="https://github.com/Infekted11/ServerHost">GitHub ↗</a></nav></header>
-<main class="hero"><section><small>DESKTOP / MINECRAFT JAVA</small><h1>Server <b>Host</b></h1>
-<p>Run your Paper server on this computer. Watch the console, explore your map and invite friends from one desktop app.</p>
-<a class="cta" href="https://github.com/Infekted11/ServerHost/releases/latest">Download Server Host ↓</a><a href="guide/">Setup guide →</a><p class="fine">Windows x64 · macOS Apple silicon &amp; Intel</p></section>
-<section class="panel" aria-label="Example server console"><div>WORKSPACE &nbsp; / &nbsp; SERVER <b>● &nbsp; On this computer</b></div>
-<div><span>STATUS<strong>Running</strong></span><span>PLAYERS<strong>2 / 20</strong></span><span>MEMORY<strong>4 GB</strong></span></div>
-<pre><em>19:42:01</em>  Preparing spawn area
-<em>19:42:04</em>  <b>Done! For help, type "help"</b>
-<em>19:42:19</em>  Alex joined the game
-<em>19:42:31</em>  Steve joined the game</pre><div><b>› &nbsp; list ▏</b></div></section></main>
-<footer>SERVER HOST &nbsp; / &nbsp; Independent project for Paper servers</footer></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Server Host · Manage your Paper Minecraft server</title>
+<meta name="description" content="Run Paper on Windows or macOS. Explore the live map, schedule restarts, edit plugins and share your Minecraft Java server with friends.">
+<meta property="og:image" content="https://serverhost.oscarm.dev/console.png">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="tour.css">
+</head>
+<body>
+<header><a class="brand" href="./" aria-label="Server Host">S<b>H</b></a><nav><a href="#features">Features</a><a href="guide/">Documentation</a><a href="https://github.com/Infekted11/ServerHost">GitHub ↗</a></nav></header>
+<main>
+<section class="intro">
+<div><small>MINECRAFT JAVA &nbsp; / &nbsp; PAPER</small>
+<h1>Server <b>Host</b></h1>
+<p>Run your Minecraft server from your desktop. Watch players cross the map, schedule a restart and invite friends without leaving the app.</p>
+<a class="cta" href="https://github.com/Infekted11/ServerHost/releases/latest">Download Server Host ↓</a><a href="guide/">Setup guide →</a>
+<p class="fine">Windows x64 · macOS Apple silicon &amp; Intel</p></div>
+<div class="preview"><a class="screen" href="console.png"><img src="console.png" alt="Server Host showing live Paper logs and CPU, memory and disk charts" width="1450" height="950" fetchpriority="high"></a>
+<div class="caption"><span>APP PREVIEW &nbsp; / &nbsp; SAMPLE DATA</span><span>Click to enlarge ↗</span></div></div>
+</section>
+<nav id="features" aria-label="Explore features">
+<a href="#console">Console</a><a href="#map">Map &amp; players</a><a href="#automation">Automations</a><a href="#directory">Files &amp; plugins</a><a href="#network">Sharing</a><a href="#settings">Settings</a>
+</nav>
+<section id="console" class="overview">
+<small>01 &nbsp; / &nbsp; LIVE CONSOLE</small>
+<h2>From the first log line to the last save</h2>
+<div class="columns">
+<div><h3>Start and stop Paper</h3><p>Start Java in your server folder. See uptime, player slots and the memory limit at a glance. Stop sends Paper its save-and-shutdown command. If you close the app mid-session, it offers to wait for shutdown.</p></div>
+<div><h3>Follow the conversation</h3><p>Color-code logs, pause scrolling and recall commands with the arrow keys without losing your draft. Run a saved automation from the console. Clearing the screen keeps the timestamped session log on disk.</p></div>
+<div><h3>See what’s using resources</h3><p>Follow Java CPU usage, resident memory and disk space on the server drive. Charts refresh every two seconds and keep two minutes of history so you can spot spikes as players join.</p></div>
+</div></section>
+<section class="feature" id="map">
+<div><small>02 &nbsp; / &nbsp; MAP &amp; PLAYERS</small><h2>Find your friends across worlds</h2>
+<p>Switch worlds, pan and zoom, or fit everyone on screen. Select a player to follow their marker and read their X, Y and Z coordinates as they travel.</p>
+<p>Open the player count to see names, skins and ping. The bundled ServerHostBridge plugin supplies live positions and terrain. Saved terrain stays visible between sessions.</p>
+<a href="guide/#map">Map setup →</a></div>
+<a class="screen" href="map.png"><img loading="lazy" src="map.png" alt="Three player markers on a terrain map beside live coordinates" width="1450" height="950"></a>
+</section>
+<section class="feature" id="automation">
+<div><small>03 &nbsp; / &nbsp; AUTOMATIONS</small><h2>Put a restart on the calendar</h2>
+<p>Send a message, stop Paper and start it again. Drag actions into order. Server Host waits for shutdown and startup to finish before moving on, and stops the sequence if a step fails.</p>
+<p>Run once, hourly, daily, weekly or on selected days. Check the next run and last result, or run it now without shifting the schedule.</p>
+<p class="note">Schedules use local time while the app is open. An overdue task runs once when you reopen it.</p></div>
+<a class="screen" href="automation.png"><img loading="lazy" src="automation.png" alt="A three-step restart automation with a chat announcement, stop and start" width="1450" height="950"></a>
+</section>
+<section class="feature" id="directory">
+<div><small>04 &nbsp; / &nbsp; DIRECTORY &amp; PLUGINS</small><h2>Change a rule without hunting for the file</h2>
+<p>Search folders in tree or icon view. Open <code>server.properties</code> for searchable settings with descriptions and switches. Edit supported text files while stopped. The editor keeps a backup and checks for changes on disk before saving.</p>
+<p>Add plugin JARs from the sidebar, see installed versions and open their configs. If a plugin includes defaults, create its configuration without overwriting an existing file.</p>
+<a href="guide/#console">Working with files →</a></div>
+<a class="screen" href="directory.png"><img loading="lazy" src="directory.png" alt="Directory tree beside the searchable server.properties editor" width="1450" height="950"></a>
+</section>
+<section class="feature" id="network">
+<div><small>05 &nbsp; / &nbsp; NETWORK</small><h2>Give friends a join address</h2>
+<p>Connect an existing Playit agent or approve a new one. Server Host sets up a Minecraft Java tunnel, reconnects when Paper is ready and displays the address to copy. Friends only need Minecraft.</p>
+<p>Prefer your router? Configure the bind address and ports, then enable temporary UPnP forwarding on supported routers. Check its status, retry a mapping and have it removed when the server stops.</p>
+<a href="guide/#friends">Invite friends and set up an allowlist →</a></div>
+<a class="screen" href="network.png"><img loading="lazy" src="network.png" alt="Playit agent connection controls and the live theme preview" width="1450" height="950"></a>
+</section>
+<section class="feature" id="settings">
+<div><small>06 &nbsp; / &nbsp; SETTINGS</small><h2>Bring your existing world</h2>
+<p>Pick a folder and let Server Host find Java and your Paper JAR. Set a memory limit, override paths and open your server or log folder directly.</p>
+<p>Choose an image for the Minecraft server list. The app crops it to a 64 × 64 icon. Preview accent colors and brightness, or switch between dark, dim and light presets.</p>
+<p>Check GitHub for app updates. Once Paper is stopped, Update downloads the right installer, verifies its checksum and opens it for you.</p>
+<a href="guide/#updates">How updates work →</a></div>
+<a class="screen" href="settings.png"><img loading="lazy" src="settings.png" alt="Server icon, Java, JAR, memory and update settings" width="1450" height="950"></a>
+</section>
+<section class="install"><div><small>GET STARTED</small><h2>Ready to open your world?</h2><p>Bring a Paper JAR and a compatible Java installation.</p></div><div><a class="cta" href="https://github.com/Infekted11/ServerHost/releases/latest">Download Server Host ↓</a><a href="guide/">Read the guide →</a></div></section>
+</main>
+<footer>SERVER HOST &nbsp; / &nbsp; Independent project for Paper servers</footer>
+<dialog aria-label="Full-size app screenshot"><form method="dialog"><button aria-label="Close screenshot">Close ✕</button></form><img alt=""></dialog>
+<script src="tour.js"></script>
+</body></html>

@@ -1,0 +1,26 @@
+body{width:min(1240px,90%)}
+.intro,.feature,.install{display:grid;align-items:center;grid-template-columns: 4fr 6fr;gap:5%;padding:clamp(56px,7vw,106px) 0}
+.intro{background:radial-gradient(ellipse at 74% 48%,#a1cd7620,transparent 55%)}
+.intro h1{font-size:clamp(50px,6.2vw,88px)}
+.intro p:not(.fine){max-width:37ch}
+.screen{display:block;position:relative;border-radius:12px;overflow:hidden;border:1px solid #424b42;box-shadow:0 18px 52px #0005;cursor:zoom-in}
+.screen:hover,.screen:focus-visible{border-color:var(--green)}
+img{display:block;width:100%;height:auto}
+.caption{display:flex;justify-content:space-between;font:11px monospace;color:#a7b3a8;margin-top:16px}
+#features{border-block:var(--line);padding:19px 0;flex-wrap:wrap;gap:14px}
+#features a{color:#ced6cd}#features a:hover,.feature a, h3:before{color:var(--green)}
+.overview{padding:72px 0}
+h2{font-size:clamp(29px,3vw,44px);line-height:1.16;margin:14px 0 24px;letter-spacing:-.045em;padding:0;border:none;font-weight:550;text-wrap:balance}
+.columns{display:grid;grid-template-columns:repeat(3,1fr);gap:4%}
+h3{font-size:18px;font-weight:550;margin-bottom:8px}h3:before{content:'›';margin-right:9px}
+.columns p,.feature p,.install p{font-size:16px;margin:0 0 18px}
+.feature,.install{border-top:var(--line)}
+.feature:nth-of-type(even){grid-template-columns:6fr 4fr}
+.feature:nth-of-type(even) .screen{grid-area:1/1}
+.note{border-left:2px solid #586d48;padding-left:14px;font-size:14px!important}
+.install{grid-template-columns:1fr auto}.install h2{margin-bottom:10px}
+dialog{padding:0;border:var(--line);background:#171a18;border-radius:10px;width:min(96vw,136vh,1450px);max-width:96vw;max-height:96vh}
+dialog::backdrop{background:#060906eb}
+form{text-align:right}button{font:inherit;font-size:14px;cursor:pointer;border:none;color:var(--green);padding:10px 16px;background:none}
+@media(max-width:900px){.intro,.feature,.columns,.install{display:block}.intro h1{font-size:clamp(48px,11vw,78px)}.intro p:not(.fine),.feature p,.columns p{max-width:64ch}.screen{margin-top:30px}.overview{padding:48px 0}.columns h3{margin-top:28px}#features{display:grid;grid-template-columns:repeat(3,1fr)}}
+@media(max-width:540px){#features{grid-template-columns:repeat(2,1fr)}header nav{gap:12px}header a{font-size:12px}.caption{font-size:9px}.cta{padding:12px;margin-right:12px}a{font-size:13px}.intro,.feature,.install{padding:42px 0}dialog{width:96vw}dialog img{min-width:850px}dialog form{position:sticky;left:0;top:0;background:#171a18}}
