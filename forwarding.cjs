@@ -1,9 +1,6 @@
 const { EventEmitter } = require('node:events');
 const { port } = require('./preferences.cjs');
-async function createClient() {
-  const { default: Client } = await import('@silentbot1/nat-api/lib/upnp/index.js');
-  return new Client();
-}
+const { createClient } = require('./upnp-client.cjs');
 function bounded(promise, ms = 10000) {
   let timer;
   return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Router request timed out.')), ms); })]).finally(() => clearTimeout(timer));

@@ -1,0 +1,51 @@
+name: Desktop release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64, target: win }
+          - { os: macos-latest, arch: arm64, target: mac }
+          - { os: macos-latest, arch: x64, target: mac }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: node -e "require('node:assert').strictEqual(process.env.GITHUB_REF_NAME, 'v'+require('./package.json').version)"
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:playit-ui
+      - run: npm run package -- --${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            dist/ServerHost-*.exe
+            dist/ServerHost-*.dmg
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish all three installers together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          files=(ServerHost-"$version"-{win-x64.exe,mac-arm64.dmg,mac-x64.dmg})
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Server Host $version" --notes "Windows x64 installer and macOS disk images for Apple silicon and Intel. These builds are not publisher-signed or notarized. See the README for setup instructions." "${files[@]}" SHA256SUMS

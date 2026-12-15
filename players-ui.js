@@ -37,6 +37,7 @@
   }
   function render(data) {
     latest = data;
+    window.dispatchEvent(new CustomEvent('players-update', { detail: data }));
     $('player-online').textContent = data.online === null ? '—' : data.online;
     $('player-max').textContent = data.max;
     $('player-count-button').title = data.available ? `${data.online} of ${data.max} players online. View players.` : data.reason;
@@ -67,3 +68,4 @@
   $('players-dialog').addEventListener('click', event => { const bounds = $('players-dialog').getBoundingClientRect(); if (event.target === $('players-dialog') && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) $('players-dialog').close(); });
   window.playerView = { refresh, render, frontSkin }; refresh(); setInterval(refresh, 2000);
 })();
+

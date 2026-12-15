@@ -13,7 +13,8 @@ function fixture(t) {
   fs.chmodSync(java, 0o755);
   const jar = path.join(dir, 'paper.jar'); fs.writeFileSync(jar, 'fixture');
   const defaults = { serverDirectory: dir, javaPath: java, jarPath: jar, logDirectory: path.join(dir, 'logs'), memory: 2 };
-  const controller = new ServerController(path.join(dir, 'settings.json'), defaults);
+  const controller = new ServerController(path.join(dir, 'settings.json'), defaults,
+    (_java, _args, options) => require('node:child_process').spawn(process.execPath, [java], options));
   return { dir, defaults, controller };
 }
 function waitFor(controller, predicate) {

@@ -10,7 +10,7 @@ class Preferences {
     if (input) {
       const brightness = Number(input.brightness);
       if (!/^#[0-9a-f]{6}$/i.test(input.accent) || !Number.isFinite(brightness) || brightness < 0 || brightness > 100) throw new Error('Choose a valid color and brightness.');
-      this.data.appearance = { accent: input.accent, brightness }; this.persist();
+      this.data.appearance = { accent: input.accent, brightness, consoleColors: input.consoleColors ?? this.data.appearance.consoleColors ?? true }; this.persist();
     }
     return this.data.appearance;
   }
@@ -19,7 +19,13 @@ class Preferences {
     let source = ''; try { source = fs.readFileSync(path.join(directory, 'server.properties'), 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
     const get = (key, fallback) => { const matches = [...source.matchAll(new RegExp('^[ \\t]*' + key + '[ \\t]*[=:][ \\t]*([^\\r\\n]*)', 'gm'))]; return matches.length ? matches.at(-1)[1].trim() : fallback; };
     const settings = this.data.networks[directory] || {};
-    return { serverPort: Number(get('server-port', '25565')), bindAddress: get('server-ip', ''), externalPort: Number(get('server-port', '25565')), autoForward: false, ...settings, addresses: Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) => addresses.filter(address => address.family === 'IPv4' && !address.internal).map(address => ({ name, address: address.address }))) };
+    return { serverDirectory: directory, playitEnabled: false, serverPort: Number(get('server-port', '25565')), bindAddress: get('server-ip', ''), externalPort: Number(get('server-port', '25565')), autoForward: false, ...settings, addresses: Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) => addresses.filter(address => address.family === 'IPv4' && !address.internal).map(address => ({ name, address: address.address }))) };
+  }
+  setPlayit(enabled) {
+    const directory = this.controller.config.serverDirectory;
+    this.data.networks[directory] = { ...this.data.networks[directory], playitEnabled: Boolean(enabled) };
+    if (enabled) this.data.networks[directory].autoForward = false;
+    this.persist(); return this.network();
   }
   saveNetwork(input) {
     if (this.controller.child) throw new Error('Stop the server before changing network settings.');
@@ -38,7 +44,7 @@ class Preferences {
     }
     if (fs.existsSync(file)) fs.copyFileSync(file, file + '.server-host.bak');
     fs.writeFileSync(file + '.server-host.tmp', source); fs.renameSync(file + '.server-host.tmp', file);
-    this.data.networks[this.controller.config.serverDirectory] = { externalPort, autoForward: Boolean(input.autoForward) }; this.persist();
+    this.data.networks[this.controller.config.serverDirectory] = { ...this.data.networks[this.controller.config.serverDirectory], externalPort, autoForward: Boolean(input.autoForward) }; this.persist();
     return this.network();
   }
 }

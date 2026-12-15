@@ -24,7 +24,7 @@ test('file browser edits configs with backups and detects conflicting disk edits
 test('file browser rejects traversal, escaping symlinks, and invalid folder names', t => {
   const { root, files } = fixture(t);
   assert.throws(() => files.list('..'), /outside/);
-  fs.symlinkSync(os.tmpdir(), path.join(root, 'escape')); assert.throws(() => files.list('escape'), /outside/);
+  fs.symlinkSync(os.tmpdir(), path.join(root, 'escape'), 'junction'); assert.throws(() => files.list('escape'), /outside/);
   assert.throws(() => files.mkdir('', '../escape'), /without slashes/);
 });
 test('network save preserves unrelated properties and backs up the original', t => {

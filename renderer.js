@@ -25,6 +25,7 @@ function paint(next, loadConfig = false) {
   $('command').disabled = state.status !== 'running'; $('send-command').disabled = state.status !== 'running';
   $('console-caption').textContent = state.status === 'running' ? 'Connected to the server process.' : state.status === 'starting' ? 'Waiting for Paper to finish loading…' : state.status === 'stopping' ? 'Waiting for the world to save…' : 'Ready when you are.';
   updateSettingsState(active);
+  paintJoinAddress();
   window.playerView?.refresh();
   window.resourceView?.refresh();
   uptime();
@@ -33,6 +34,10 @@ function uptime() { const seconds = state?.startedAt ? Math.floor((Date.now() - 
 function append(entry) {
   $('empty')?.remove();
   const row = document.createElement('div'); row.className = 'log-line ' + entry.type;
+  if (entry.type === 'server') {
+    const level = String(entry.text).match(/\b(WARN(?:ING)?|ERROR|FATAL|SEVERE|DEBUG|TRACE|INFO)\b(?=\s*[:\]])/i)?.[1]?.toUpperCase();
+    if (level) row.classList.add(['ERROR', 'FATAL', 'SEVERE'].includes(level) ? 'level-error' : level.startsWith('WARN') ? 'level-warn' : ['DEBUG', 'TRACE'].includes(level) ? 'level-debug' : 'level-info');
+  }
   const time = document.createElement('span'); time.className = 'log-time'; time.textContent = new Date(entry.time).toLocaleTimeString('en-GB');
   const text = document.createElement('span'); text.className = 'log-text'; text.textContent = entry.text;
   row.append(time, text); $('logs').append(row); lineCount++;
@@ -41,9 +46,9 @@ function append(entry) {
   if ($('follow').checked) $('logs').scrollTop = $('logs').scrollHeight;
   if (/eula\.txt|agree to the EULA/i.test(entry.text)) notice('Paper needs the Minecraft EULA accepted before its first start. Review https://aka.ms/MinecraftEULA, then set eula=true in the server folder’s eula.txt and start again.');
 }
-$('settings').addEventListener('input', () => { dirty = true; paint(state); });
+$('settings').addEventListener('input', event => { if (event.target.id === 'serverDirectory') { $('jarPath').value = ''; $('logDirectory').value = ''; $('javaPath').value = ''; } dirty = true; paint(state); });
 $('settings').addEventListener('submit', async event => { event.preventDefault(); try { paint(await call('save', configValues()), true); await refreshPlugins(); notice('Configuration saved.'); } catch (error) { showError(error); } });
-for (const button of document.querySelectorAll('[data-pick]')) button.addEventListener('click', async () => { try { const value = await call('pick', button.dataset.pick); if (value) { $(button.dataset.pick).value = value; dirty = true; paint(state); } } catch (error) { showError(error); } });
+for (const button of document.querySelectorAll('[data-pick]')) button.addEventListener('click', async () => { try { const value = await call('pick', button.dataset.pick); if (value) { $(button.dataset.pick).value = value; $(button.dataset.pick).dispatchEvent(new Event('input', { bubbles: true })); } } catch (error) { showError(error); } });
 $('toggle').addEventListener('click', async () => {
   $('toggle').disabled = true;
   try { notice(''); if (state.status === 'stopped') { if (dirty) paint(await call('save', configValues()), true); paint(await call('start')); } else paint(await call('stop')); } catch (error) { showError(error); } finally { paint(state); }
@@ -52,24 +57,46 @@ $('open-server').addEventListener('click', () => call('reveal', 'serverDirectory
 $('open-logs').addEventListener('click', () => call('reveal', 'logDirectory').catch(showError));
 $('clear').addEventListener('click', () => { $('logs').replaceChildren(); lineCount = 0; $('line-count').textContent = '0 lines'; });
 $('follow').addEventListener('change', () => { if ($('follow').checked) $('logs').scrollTop = $('logs').scrollHeight; });
-$('command-form').addEventListener('submit', async event => { event.preventDefault(); try { await call('command', $('command').value); $('command').value = ''; } catch (error) { showError(error); } });
+const commandHistory = []; let historyIndex = 0, commandDraft = '';
+$('command').addEventListener('keydown', event => {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || !['ArrowUp', 'ArrowDown'].includes(event.key) || !commandHistory.length) return;
+  event.preventDefault();
+  if (historyIndex === commandHistory.length) commandDraft = $('command').value;
+  historyIndex = Math.max(0, Math.min(commandHistory.length, historyIndex + (event.key === 'ArrowUp' ? -1 : 1)));
+  $('command').value = historyIndex === commandHistory.length ? commandDraft : commandHistory[historyIndex];
+  $('command').setSelectionRange($('command').value.length, $('command').value.length);
+});
+$('command-form').addEventListener('submit', async event => {
+  event.preventDefault(); const command = $('command').value;
+  try {
+    await call('command', command);
+    if (command.trim() && commandHistory.at(-1) !== command) commandHistory.push(command);
+    if (commandHistory.length > 200) commandHistory.shift();
+    historyIndex = commandHistory.length; commandDraft = ''; $('command').value = '';
+  } catch (error) { showError(error); }
+});
 window.host.onLog(append); window.host.onState(next => paint(next));
 call('snapshot').then(next => { paint(next, true); next.lines.forEach(append); refreshPlugins(); }).catch(showError);
 setInterval(uptime, 1000);
 
-let currentView = 'console', currentDirectory = '', selectedFile = null, fileDirty = false, activePlugin = null, pluginList = [], forwardingState = null, networkConfig = null;
+let propertiesEditor = null;
+let currentView = 'console', currentDirectory = '', selectedFile = null, fileDirty = false, activePlugin = null, pluginList = [], forwardingState = null, networkConfig = null, playitState = null;
 function updateSettingsState(active) {
   for (const id of ['server-port', 'external-port', 'bind-address', 'auto-forward', 'network-save']) $(id).disabled = active;
-  $('forward-retry').disabled = state?.status !== 'running' || !networkConfig?.autoForward || ['connecting', 'removing'].includes(forwardingState?.status);
+  $('auto-forward').disabled = active || Boolean(playitState?.enabled);
+  $('forward-retry').disabled = Boolean(playitState?.enabled) || state?.status !== 'running' || !networkConfig?.autoForward || ['connecting', 'removing'].includes(forwardingState?.status);
   $('file-editor').readOnly = active;
+  propertiesEditor?.setDisabled(active);
   $('plugin-initialize').disabled = active;
+  $('plugins-add').disabled = active;
+  $('plugins-add').title = active ? 'Stop the server to add plugins' : 'Add plugin JAR';
   $('file-save').disabled = active || !fileDirty || !selectedFile?.editable;
 }
 function leaveFile() { if (fileDirty && !window.confirm('Discard unsaved file changes?')) return false; fileDirty = false; return true; }
 async function switchView(view) {
   if (currentView === 'directory' && view !== 'directory' && !leaveFile()) return;
   currentView = view;
-  for (const name of ['console', 'directory', 'preferences']) $('view-' + name).hidden = name !== view;
+  for (const name of ['console', 'directory', 'preferences', 'automations', 'map']) $('view-' + name).hidden = name !== view;
   document.querySelectorAll('[data-view]').forEach(button => { button.classList.toggle('active', button.dataset.view === view); button.setAttribute('aria-pressed', String(button.dataset.view === view)); });
   if (view !== 'directory') document.querySelectorAll('.plugin-button').forEach(button => button.classList.remove('active'));
   try { if (view === 'preferences') await loadNetwork(); } catch (error) { showError(error); }
@@ -81,12 +108,22 @@ for (const button of document.querySelectorAll('[data-view]')) button.addEventLi
   } else switchView(button.dataset.view);
 });
 function applyTheme(appearance) {
+  $('console-colors').checked = appearance.consoleColors !== false;
+  $('logs').classList.toggle('fixed-colors', $('console-colors').checked);
   const { variables, light } = window.hostTheme.palette(appearance);
   for (const [key, value] of Object.entries(variables)) document.documentElement.style.setProperty(key, value);
   document.documentElement.style.colorScheme = light ? 'light' : 'dark';
   $('accent-color').value = appearance.accent; $('accent-hex').textContent = appearance.accent; $('brightness').value = appearance.brightness; $('brightness-value').textContent = appearance.brightness + '%';
 }
-function themeValues() { return { accent: $('accent-color').value, brightness: Number($('brightness').value) }; }
+function themeValues() { return { accent: $('accent-color').value, brightness: Number($('brightness').value), consoleColors: $('console-colors').checked }; }
+$('console-colors').addEventListener('change', async () => {
+  const enabled = $('console-colors').checked;
+  $('logs').classList.toggle('fixed-colors', enabled);
+  $('console-colors').disabled = true;
+  try { await call('saveAppearance', themeValues()); }
+  catch (error) { $('console-colors').checked = !enabled; $('logs').classList.toggle('fixed-colors', !enabled); showError(error); }
+  finally { $('console-colors').disabled = false; }
+});
 $('accent-color').addEventListener('input', () => applyTheme(themeValues()));
 $('brightness').addEventListener('input', () => applyTheme(themeValues()));
 for (const button of document.querySelectorAll('[data-color]')) { button.style.setProperty('--swatch', button.dataset.color); button.addEventListener('click', () => applyTheme({ ...themeValues(), accent: button.dataset.color })); }
@@ -96,24 +133,94 @@ $('appearance-reset').addEventListener('click', async () => { try { applyTheme(a
 call('appearance').then(applyTheme).catch(showError);
 function paintForwarding(next) {
   forwardingState = next; $('forward-status').textContent = next.message; $('join-address').textContent = next.address || '';
-  $('copy-address').disabled = !next.address;
+  paintJoinAddress();
   updateSettingsState(state?.status !== 'stopped');
 }
-async function loadNetwork() {
+function joinAddress() {
+  if (state?.status !== 'running') return '';
+  if (playitState?.enabled) return playitState.status === 'active' ? playitState.address : '';
+  return forwardingState?.status === 'active' ? forwardingState.address : '';
+}
+function paintJoinAddress() {
+  const address = joinAddress();
+  $('header-server-address').textContent = address || 'On this computer';
+  $('header-server-address').title = address ? playitState?.enabled ? 'Playit server address. Share this with your friends.' : 'Server join address. Router forwarding is active; internet reachability is not verified.' : '';
+  $('copy-address').disabled = !address;
+}
+let selectedPlayitAgent = null, playitAgentDirectory = '', playitAgentRequest = 0;
+function paintPlayit(next) {
+  if (!next) return;
+  const newlyConnected = next.status === 'active' && playitState?.status !== 'active';
+  playitState = next;
+  $('playit-status').textContent = next.message;
+  $('playit-address').textContent = next.address || '';
+  $('playit-connect').disabled = ['installing', 'connecting', 'linking'].includes(next.status);
+  $('playit-connect').textContent = next.enabled ? 'Reconnect Playit' : 'Connect Playit';
+  $('playit-disconnect').disabled = !next.enabled;
+  $('playit-open').hidden = !(next.claimUrl || next.dashboardUrl);
+  $('playit-open').textContent = next.claimUrl ? 'Approve in Playit' : 'Manage Playit tunnel';
+  const savedCard = document.querySelector('input[name="playit-agent"][value="saved"]')?.closest('label');
+  if (savedCard) savedCard.querySelector('.playit-agent-detail').textContent = next.status === 'active' ? 'Connected' : 'Available to connect';
+  paintJoinAddress(); updateSettingsState(state?.status !== 'stopped');
+  if (newlyConnected) loadPlayitAgents(true).catch(showError);
+}
+async function loadNetwork(preferSaved = false) {
   networkConfig = await call('network');
   $('server-port').value = networkConfig.serverPort; $('external-port').value = networkConfig.externalPort; $('bind-address').value = networkConfig.bindAddress; $('auto-forward').checked = networkConfig.autoForward;
   $('lan-addresses').textContent = networkConfig.addresses.map(item => `${item.name} · ${item.address}:${networkConfig.serverPort}`).join('  /  ') || 'No LAN IPv4 address is available.';
   paintForwarding(networkConfig.forwarding);
+  paintPlayit(networkConfig.playit);
+  $('playit-target').textContent = `Local address: ${networkConfig.bindAddress || '127.0.0.1'}:${networkConfig.serverPort}`;
+  await loadPlayitAgents(preferSaved);
 }
+async function loadPlayitAgents(preferSaved = false) {
+  const request = ++playitAgentRequest;
+  const directory = networkConfig?.serverDirectory;
+  const agents = await call('playitAgents');
+  if (request !== playitAgentRequest || directory !== networkConfig?.serverDirectory) return;
+  if (directory !== playitAgentDirectory) selectedPlayitAgent = null;
+  playitAgentDirectory = directory;
+  const hasSaved = agents.some(agent => agent.id === 'saved');
+  if ((preferSaved && hasSaved) || selectedPlayitAgent === null || (selectedPlayitAgent !== 'new' && !agents.some(agent => agent.id === selectedPlayitAgent))) selectedPlayitAgent = hasSaved ? 'saved' : 'new';
+  const cards = [{ id: 'new', label: 'New agent' }, ...agents].map(agent => {
+    const card = document.createElement('label'); card.className = 'playit-agent-card';
+    const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'playit-agent'; radio.value = agent.id; radio.checked = agent.id === selectedPlayitAgent;
+    radio.addEventListener('change', () => { selectedPlayitAgent = agent.id; });
+    const mark = document.createElement('span'); mark.className = 'playit-agent-mark'; mark.textContent = agent.id === 'new' ? '+' : '↗'; mark.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('strong'); title.textContent = agent.label;
+    const detail = document.createElement('span'); detail.className = 'playit-agent-detail'; detail.textContent = agent.id === 'new' ? 'Link a new Playit agent' : agent.id === 'saved' && playitState?.status === 'active' ? 'Connected' : 'Available to connect';
+    card.append(radio, mark, title, detail);
+    if (agent.path) { const location = document.createElement('span'); location.className = 'playit-agent-path'; location.textContent = agent.path; location.title = agent.path; card.append(location); }
+    return card;
+  });
+  $('playit-agents').replaceChildren(...cards);
+  $('playit-agents-hint').textContent = agents.length ? 'Choose a detected agent or create a new one. Stop any other running copy before connecting.' : 'No existing agents found in standard locations. Create a new agent or browse for a credential file.';
+}
+$('playit-refresh').addEventListener('click', () => loadPlayitAgents().catch(showError));
 $('network-form').addEventListener('submit', async event => {
   event.preventDefault(); $('network-save').disabled = true;
   try { networkConfig = await call('saveNetwork', { serverPort: Number($('server-port').value), externalPort: Number($('external-port').value), bindAddress: $('bind-address').value, autoForward: $('auto-forward').checked }); paintForwarding(networkConfig.forwarding); notice('Network settings saved. They apply on the next server start.'); await loadNetwork(); }
   catch (error) { showError(error); } finally { updateSettingsState(state.status !== 'stopped'); }
 });
 $('forward-retry').addEventListener('click', async () => { $('forward-retry').disabled = true; try { paintForwarding(await call('retryForwarding')); } catch (error) { showError(error); } finally { updateSettingsState(state.status !== 'stopped'); } });
-$('copy-address').addEventListener('click', async () => { try { await navigator.clipboard.writeText(forwardingState.address); notice('Join address copied.'); } catch (error) { showError(error); } });
+$('copy-address').addEventListener('click', async () => { try { await navigator.clipboard.writeText(joinAddress()); notice('Join address copied.'); } catch (error) { showError(error); } });
+$('playit-connect').addEventListener('click', async () => {
+  $('playit-connect').disabled = true;
+  try { paintPlayit(await call('connectPlayit', selectedPlayitAgent || 'new')); await loadNetwork(true); }
+  catch (error) { showError(error); $('playit-connect').disabled = false; }
+});
+$('playit-disconnect').addEventListener('click', async () => { try { paintPlayit(await call('disconnectPlayit')); await loadNetwork(); } catch (error) { showError(error); } });
+$('playit-import').addEventListener('click', async () => {
+  $('playit-import').disabled = true;
+  try { paintPlayit(await call('importPlayit')); await loadNetwork(true); }
+  catch (error) { showError(error); }
+  finally { $('playit-import').disabled = false; }
+});
+$('playit-open').addEventListener('click', () => call('openPlayit').catch(showError));
+window.host.onPlayit(paintPlayit);
 window.host.onNetwork(paintForwarding);
-function clearPreview() { selectedFile = null; fileDirty = false; $('file-editor').hidden = true; $('file-save').disabled = true; $('preview-name').textContent = 'File preview'; $('preview-hint').textContent = 'Select a text or configuration file to view and edit it.'; }
+loadNetwork().catch(showError);
+function clearPreview() { propertiesEditor = null; $('server-properties-editor').hidden = true; $('server-properties-editor').replaceChildren(); selectedFile = null; fileDirty = false; $('file-editor').hidden = true; $('file-save').disabled = true; $('preview-name').textContent = 'File preview'; $('preview-hint').textContent = 'Select a text or configuration file to view and edit it.'; }
 function formatSize(bytes) { return bytes < 1024 ? bytes + ' B' : bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / (1024 * 1024)).toFixed(1) + ' MB'; }
 let directoryEntries = [], explorerRoot = '', directoryRequest = 0;
 let explorerMode = 'list';
@@ -213,8 +320,11 @@ async function toggleFolder(relative) {
 }
 async function openExplorerFile(entry) {
   selectedFile = await call('readFile', entry.path); fileDirty = false;
-  $('preview-name').textContent = entry.name; $('file-editor').hidden = !selectedFile.editable; $('file-editor').value = selectedFile.text || '';
-  $('preview-hint').textContent = selectedFile.editable ? (state.status !== 'stopped' ? 'Stop the server to edit this file.' : 'Save creates a .server-host.bak backup. Changes apply when the plugin reloads or the server restarts.') : selectedFile.reason;
+  const dedicated = selectedFile.editable && selectedFile.path.replace(/\\/g, '/') === 'server.properties';
+  $('server-properties-editor').hidden = !dedicated;
+  propertiesEditor = dedicated ? window.serverProperties.mount($('server-properties-editor'), selectedFile.text, () => { fileDirty = true; updateSettingsState(state.status !== 'stopped'); }) : null;
+  $('preview-name').textContent = entry.name; $('file-editor').hidden = dedicated || !selectedFile.editable; $('file-editor').value = selectedFile.text || '';
+  $('preview-hint').textContent = selectedFile.editable ? (state.status !== 'stopped' ? 'Stop the server to edit this file.' : (dedicated ? 'Edit server settings below. Save creates a backup; restart the server to apply changes.' : 'Save creates a .server-host.bak backup. Changes apply when the plugin reloads or the server restarts.')) : selectedFile.reason;
   document.querySelectorAll('.file-entry').forEach(button => button.classList.toggle('selected', button.dataset.path === entry.path));
   updateSettingsState(state.status !== 'stopped');
 }
@@ -242,7 +352,7 @@ setExplorerMode(explorerMode);
 $('file-editor').addEventListener('input', () => { fileDirty = true; updateSettingsState(state.status !== 'stopped'); });
 $('file-save').addEventListener('click', async () => {
   if (!selectedFile) return; $('file-save').disabled = true;
-  try { selectedFile = await call('writeFile', selectedFile.path, $('file-editor').value, selectedFile.version); fileDirty = false; notice('File saved. A backup of the previous version is beside it.'); }
+  try { selectedFile = await call('writeFile', selectedFile.path, propertiesEditor ? propertiesEditor.serialize() : $('file-editor').value, selectedFile.version); fileDirty = false; notice('File saved. A backup of the previous version is beside it.'); }
   catch (error) { showError(error); } finally { updateSettingsState(state.status !== 'stopped'); }
 });
 $('folder-up').addEventListener('click', () => { if (!leaveFile()) return; exitPluginView(); loadDirectory(currentDirectory.split('/').slice(0, -1).join('/')).catch(showError); });
@@ -270,6 +380,14 @@ async function refreshPlugins() {
   } catch (error) { $('plugin-count').textContent = 'Could not scan plugins'; showError(error); }
 }
 $('plugins-refresh').addEventListener('click', refreshPlugins);
+$('plugins-add').addEventListener('click', async () => {
+  $('plugins-add').disabled = true;
+  try {
+    const plugin = await call('addPlugin');
+    if (plugin) { await refreshPlugins(); notice(`${plugin.name} added. Start the server to load it.`); }
+  } catch (error) { showError(error); }
+  finally { $('plugins-add').disabled = state?.status !== 'stopped'; }
+});
 window.host.onState(next => { if (next.status === 'running' || next.status === 'stopped') refreshPlugins(); });
 
 $('plugin-initialize').addEventListener('click', async () => {
@@ -282,3 +400,4 @@ $('directory-search').addEventListener('input', renderFilteredEntries);
 $('directory-search-clear').addEventListener('click', () => { $('directory-search').value = ''; renderFilteredEntries(); $('directory-search').focus(); });
 $('directory-search').addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); $('directory-search').value = ''; renderFilteredEntries(); } });
 document.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f' && currentView === 'directory') { event.preventDefault(); $('directory-search').focus(); $('directory-search').select(); } });
+

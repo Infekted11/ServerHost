@@ -1,24 +1,56 @@
 {
-  "name": "test-server-host",
+  "name": "server-host",
   "version": "1.0.0",
   "private": true,
-  "description": "Local desktop controls for the Paper test server",
+  "description": "Local desktop controls for your Paper server",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test controller.test.cjs services.test.cjs players.test.cjs resources.test.cjs",
-    "package": "electron-packager . 'Server Host' --platform=darwin --arch=arm64 --out=dist --overwrite --ignore='^/(dist|.*\\.test\\.cjs|smoke.cjs)$'",
+    "test": "node --test server-properties.test.cjs controller.test.cjs server-config.test.cjs upnp-client.test.cjs playit.test.cjs playit-tunnels.test.cjs services.test.cjs players.test.cjs atlas.test.cjs resources.test.cjs automations.test.cjs automation-runner.test.cjs updates.test.cjs",
+    "test:playit-ui": "electron playit-ui-smoke.cjs",
+    "package": "electron-builder --publish never",
     "bridge": "cd bridge && JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home ./mvnw -q -DskipTests package && cp target/server-host-bridge-1.0.0.jar server-host-bridge.jar",
-    "dev": "electron . --dev"
+    "dev": "electron . --dev",
+    "test:automations-ui": "electron automations-ui-smoke.cjs",
+    "test:console-ui": "electron console-ui-smoke.cjs",
+    "test:map-ui": "electron map-ui-smoke.cjs"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.1",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "yazl": "^3.3.1"
   },
   "dependencies": {
     "@silentbot1/nat-api": "^0.4.9",
+    "xml2js": "^0.6.2",
     "yaml": "^2.9.1",
     "yauzl": "^3.4.0"
+  },
+  "build": {
+    "appId": "dev.oscarm.serverhost",
+    "productName": "Server Host",
+    "artifactName": "ServerHost-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "*.cjs",
+      "*.js",
+      "index.html",
+      "style.css",
+      "bridge/server-host-bridge.jar",
+      "!*.test.cjs",
+      "!*smoke.cjs",
+      "!dev.cjs"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "mac": {
+      "target": "dmg",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "nsis": {
+      "oneClick": false
+    }
   }
 }

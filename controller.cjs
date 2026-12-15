@@ -2,11 +2,13 @@ const { EventEmitter } = require('node:events');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { resolveLaunch } = require('./server-config.cjs');
 
 class ServerController extends EventEmitter {
-  constructor(configFile, defaults) {
+  constructor(configFile, defaults, launch = spawn) {
     super(); this.configFile = configFile; this.config = defaults; this.child = null;
     this.status = 'stopped'; this.lines = []; this.sequence = 0; this.startedAt = null;
+    this.launch = launch;
     try { this.config = { ...defaults, ...JSON.parse(fs.readFileSync(configFile, 'utf8')) }; } catch {}
   }
   snapshot() { return { config: this.config, status: this.status, startedAt: this.startedAt, pid: this.child?.pid || null, lines: this.lines }; }
@@ -21,10 +23,11 @@ class ServerController extends EventEmitter {
     if (this.child) throw new Error('Stop the server before changing its paths or memory.');
     const config = {};
     for (const key of ['serverDirectory', 'jarPath', 'javaPath', 'logDirectory']) {
-      if (typeof input[key] !== 'string' || !path.isAbsolute(input[key].trim())) throw new Error('Choose an absolute path for each directory and file.');
-      config[key] = input[key].trim();
+      const value = input[key] == null ? '' : input[key];
+      if (typeof value !== 'string' || (value.trim() ? !path.isAbsolute(value.trim()) : key === 'serverDirectory')) throw new Error('Choose an absolute server directory; overrides must also be absolute paths.');
+      config[key] = value.trim();
     }
-    config.memory = Number(input.memory);
+    config.memory = Number(input.memory ?? this.config.memory ?? 4);
     if (!Number.isInteger(config.memory) || config.memory < 1 || config.memory > 32) throw new Error('Memory must be between 1 and 32 GB.');
     fs.mkdirSync(path.dirname(this.configFile), { recursive: true });
     fs.writeFileSync(this.configFile, JSON.stringify(config, null, 2));
@@ -32,7 +35,7 @@ class ServerController extends EventEmitter {
   }
   start() {
     if (this.child) throw new Error('The server is already active.');
-    const c = this.config;
+    const c = resolveLaunch(this.config);
     if (!fs.statSync(c.serverDirectory).isDirectory()) throw new Error('Server directory is not a folder.');
     if (!fs.statSync(c.jarPath).isFile()) throw new Error('Choose a valid Paper server JAR.');
     fs.accessSync(c.javaPath, fs.constants.X_OK);
@@ -41,7 +44,7 @@ class ServerController extends EventEmitter {
     fs.writeFileSync(this.logFile, '');
     this.status = 'starting'; this.startedAt = Date.now();
     this.log(`Starting ${path.basename(c.jarPath)} with ${c.memory} GB of memory.`, 'host');
-    const child = spawn(c.javaPath, ['-Xms512M', `-Xmx${c.memory}G`, '-jar', c.jarPath, '--nogui'], { cwd: c.serverDirectory, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = this.launch(c.javaPath, ['-Xms512M', `-Xmx${c.memory}G`, '-jar', c.jarPath, '--nogui'], { cwd: c.serverDirectory, stdio: ['pipe', 'pipe', 'pipe'] });
     this.child = child; this.update();
     for (const stream of [child.stdout, child.stderr]) {
       stream.setEncoding('utf8'); let pending = '';

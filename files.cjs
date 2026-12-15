@@ -17,7 +17,7 @@ class ServerFiles {
     const entries = fs.readdirSync(target, { withFileTypes: true }).map(entry => {
       const full = path.join(target, entry.name);
       const stat = fs.lstatSync(full);
-      return { name: entry.name, directory: entry.isDirectory(), link: entry.isSymbolicLink(), size: stat.size, modified: stat.mtime.toISOString(), path: path.join(relative, entry.name) };
+      return { name: entry.name, directory: entry.isDirectory(), link: entry.isSymbolicLink(), size: stat.size, modified: stat.mtime.toISOString(), path: path.posix.join(relative, entry.name) };
     }).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
     return { path: relative, root: this.controller.config.serverDirectory, entries };
   }

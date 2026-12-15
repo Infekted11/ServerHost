@@ -2,4 +2,13 @@ name: ServerHostBridge
 version: '1.0.0'
 main: local.serverhost.bridge.ServerHostBridge
 api-version: '26.3'
-description: Local player statistics for Server Host. No network endpoints or commands.
+softdepend: [Chunky]
+description: Local player statistics for Server Host. Local console automation completion acknowledgements.
+
+commands:
+  serverhostrun:
+    description: Execute a local Server Host automation action
+    permission: serverhostbridge.automation
+permissions:
+  serverhostbridge.automation:
+    default: op

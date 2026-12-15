@@ -1,48 +1,42 @@
 # Server Host
 
-Electron desktop controls for `/Users/oscarmolina/Desktop/testServer`.
+Run a Paper Minecraft server from your desktop. Choose the folder where your world already lives, start Java, and watch the console and resource graphs together. When everyone logs off, **Stop** asks Paper to save the world before closing.
 
-Open `Launch Server Host.command`, or open the packaged `dist/Server Host-darwin-arm64/Server Host.app`.
-For development, run `npm install` then `npm start`. Build the macOS app with `npm run package`.
+[Download](https://github.com/Infekted11/ServerHost/releases/latest) · [Setup guide](https://serverhost.oscarm.dev/guide/) · [Report an issue](https://github.com/Infekted11/ServerHost/issues)
 
-Edit the server directory, server JAR, Java executable, log directory, and memory allocation. Browse buttons use native file/folder pickers. Start saves pending configuration and launches Java in the chosen server directory. Stop sends Paper's `stop` command so the world saves. Closing the app while running offers to stop and quit, and waits for the process to exit.
+## Your first session
 
-Live output is saved to a separate timestamped log file for each session. Clear only clears the visible console. Commands are sent to the server's standard input. Configuration is saved in Electron's Application Support directory.
+1. Run the Windows x64 EXE or open the macOS DMG for Apple silicon (arm64) or Intel (x64) and drag Server Host into Applications. These builds lack publisher certificates and Apple notarization. Your operating system may block them.
+2. Install Java compatible with your [Paper build](https://papermc.io/downloads/paper). For a new world, put the Paper JAR in its own folder. For an existing world, stop any other server process and back up the folder first.
+3. In **Settings**, choose that folder. Server Host finds Java and the JAR automatically. If several JARs are present, select the one to run. The default memory allocation is 4 GB.
+4. Press **Start**. If Paper stops for the [Minecraft EULA](https://aka.ms/MinecraftEULA), review it and edit the generated eula.txt yourself if you agree. Start again.
+5. Wait for Paper to report ready, then join from Minecraft Java Edition on the same computer using **localhost**.
 
-First start: Paper may download its runtime and create server files. If Paper requests EULA acceptance, review https://aka.ms/MinecraftEULA and edit `eula.txt` in the server directory yourself. The host never accepts it automatically.
+## While the world is running
 
-`npm test` checks lifecycle behavior with an isolated fake server and does not launch or modify the real test server.
+- **Console** sends commands directly to Paper. Try `list`. Clearing the screen leaves the session log in `.server-host/logs`.
+- **Map and players** use the bundled ServerHostBridge plugin for live information. Check the console for compatibility messages if those views are empty.
+- **Directory** lets you inspect plugin settings and server files. Stop before editing. The editor saves the previous version as a `.server-host.bak` file. Keep separate world backups.
+- **Automations** can run recurring server commands. Test a command manually before scheduling it.
+- **Network** offers Playit or temporary UPnP forwarding. Configure the allowlist before sharing a friends-only world.
 
-## Network, appearance, and files
+## Updates
 
-Settings includes the Paper server port, external port, bind address, and automatic UPnP forwarding. Save while stopped. Forwarding starts when Paper reports ready, renews a 20-minute temporary TCP lease, and removes the rule on server stop or app exit. Your router must support and enable UPnP. A successful mapping does not verify public reachability through ISP NAT or the Mac firewall. No permanent leases are requested. The app reports router errors and avoids replacing another application's known mapping.
+Server Host checks GitHub’s latest stable release at startup. Open **Settings → Server Host updates** to check again. Stop the server and click **Update** to download the matching installer. The app checks its SHA-256 digest against GitHub, opens it and quits. Finish the Windows wizard or replace the app in Applications on macOS. Your Paper JAR and worlds stay in the selected folder.
 
-Appearance offers a custom accent color and brightness from dark to light, with live preview and saved preferences. It does not change display brightness.
+## Development
 
-Directory browses the selected server folder, creates folders, and edits supported text/configuration files up to 512 KB while stopped. File edits preserve the prior version as `.server-host.bak` and detect concurrent disk changes.
+Use Node.js 24 on Windows or macOS. The bridge JAR is included, so desktop development does not require Maven.
 
-The left sidebar detects plugin names and versions from installed JAR descriptors, lists their configuration files, and opens them in the same editor. If a plugin bundles `config.yml`, Create default config explicitly extracts it without overwriting an existing file. Plugins with no configuration show an empty state. Refresh rescans plugins and configs.
+```sh
+npm ci
+npm test
+npm run test:playit-ui
+npm start
+```
 
-Tests use isolated files and simulated UPnP clients. Run `npx electron smoke.cjs` for the Electron UI smoke test. The smoke test does not launch the real server or alter the router.
+Use `npm run dev` for renderer reloads and `npm run package` for a local installer in `dist/`. Tests use isolated fixtures. To rebuild the bridge with JDK 25 and Maven, run `mvn -f bridge/pom.xml package` and copy the resulting versioned JAR to `bridge/server-host-bridge.jar`.
 
-## Online players
+## Publishing
 
-The Players stat shows online players out of the server's maximum slots. Click it for usernames, front-facing full-body skins, and server-reported ping in milliseconds. The popup updates every two seconds and retains loaded skin images between updates.
-
-Server Host installs its bundled `server-host-bridge.jar` into the selected server's plugins folder before Start. The Paper helper snapshots the complete player list, UUIDs, texture URLs, and `Player.getPing()` values into `plugins/ServerHostBridge/players.json`; it opens no network endpoint and has no commands. Paper must start with the helper installed. Stale/missing telemetry is shown as unavailable rather than inventing a count. Shutdown clears the online state.
-
-Skin textures are fetched from Mojang's textures.minecraft.net host, cached in memory, and rendered locally as front views with classic/slim arms and outer layers. If a texture cannot be obtained, the player and ping still display with a Skin unavailable label. No third-party skin-rendering service is used.
-
-The helper source is in `bridge/` and builds independently with its Maven wrapper and Java 25. `npm run bridge` builds and refreshes the bundled JAR. Build it before packaging after changing Java source.
-
-## Live UI development
-
-Run `npm run dev` in this folder. CSS updates immediately without reloading the window; changes to HTML and renderer JavaScript reload the interface while leaving the server process running. Main-process, preload, and Java helper changes require restarting the app (and rebuilding the helper when applicable).
-
-## Explorer and dashboard
-
-Directory has a saved List/Icons view toggle. List view expands folders in place with disclosure chevrons and file-type icons. Icon view shows exactly three columns; click a folder to enter it and use Back or the breadcrumbs to return. Switching modes keeps unsaved file text intact. Search filters the current folder and loaded expanded branches in list view.
-
-Configuration now lives in Settings. Console pairs its scrolling log with CPU, resident memory, and server-volume disk graphs. Metrics refresh every two seconds with a two-minute history; CPU uses the Java process (`100%` is one CPU core), memory shows process RSS alongside the configured heap limit, and disk shows space on the volume containing the server. The console and graphs fill the available window height and resize together.
-
-The five compact stats sit beside a square Play/Stop button. Starting and stopping use a yellow loading state, with accessible labels and tooltips.
+Bump the package and lockfile versions together with `npm version patch`, then push main and the matching vX.Y.Z tag. [Desktop release](.github/workflows/release.yml) runs tests, builds three installers and publishes them together with SHA256SUMS. Keep asset names in sync with `updates.cjs`. The website uses the static `docs/` directory.

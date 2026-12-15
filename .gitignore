@@ -4,8 +4,7 @@ dist/
 
 bridge/target/
 
-# Local configuration and generated bridge
+# Local configuration
 .env
 .env.*
 !.env.example
-/bridge/server-host-bridge.jar

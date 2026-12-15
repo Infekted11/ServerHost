@@ -45,10 +45,10 @@ async function detectPlugins(files) {
   }
   for (const plugin of jars) {
     const folder = folders.find(name => name.toLowerCase() === plugin.name.toLowerCase());
-    plugins.push({ ...plugin, folder: folder ? path.join('plugins', folder) : null, configs: folder ? configs(path.join('plugins', folder)) : [] });
+    plugins.push({ ...plugin, folder: folder ? path.posix.join('plugins', folder) : null, configs: folder ? configs(path.posix.join('plugins', folder)) : [] });
   }
-  for (const folder of folders) if (!plugins.some(plugin => plugin.folder === path.join('plugins', folder))) {
-    plugins.push({ name: folder, version: '', jar: null, folder: path.join('plugins', folder), configs: configs(path.join('plugins', folder)) });
+  for (const folder of folders) if (!plugins.some(plugin => plugin.folder === path.posix.join('plugins', folder))) {
+    plugins.push({ name: folder, version: '', jar: null, folder: path.posix.join('plugins', folder), configs: configs(path.posix.join('plugins', folder)) });
   }
   return plugins.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -63,4 +63,18 @@ async function initializePlugin(files, jar) {
   fs.writeFileSync(path.join(files.resolve(relative), 'config.yml'), config, { flag: 'wx' });
   return detectPlugins(files);
 }
-module.exports = { detectPlugins, initializePlugin };
+async function installPlugin(files, source) {
+  if (files.controller.status !== 'stopped') throw new Error('Stop the server before adding plugins.');
+  if (path.extname(source).toLowerCase() !== '.jar') throw new Error('Choose a plugin JAR file.');
+  let metadata;
+  try { metadata = YAML.parse(await resource(source, ['plugin.yml', 'paper-plugin.yml']) || '', { maxAliasCount: 20 }); } catch {}
+  if (!metadata || typeof metadata.name !== 'string' || !metadata.name.trim()) throw new Error('This JAR does not contain a valid plugin.yml or paper-plugin.yml.');
+  if (files.controller.status !== 'stopped') throw new Error('Stop the server before adding plugins.');
+  const root = files.resolve();
+  try { fs.mkdirSync(path.join(root, 'plugins')); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  const target = path.join(files.resolve('plugins'), path.basename(source));
+  try { fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL); }
+  catch (error) { if (error.code === 'EEXIST') throw new Error('A plugin JAR with this filename already exists.'); throw error; }
+  return { name: metadata.name };
+}
+module.exports = { detectPlugins, initializePlugin, installPlugin };
