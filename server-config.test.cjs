@@ -58,6 +58,7 @@ test('finds installed Windows JDK without PATH or JAVA_HOME and prefers newer ve
 
 test('finds macOS JDK bundles without relying on the system Java stub', t => {
   const { dir } = fixture(t);
+  fs.unlinkSync(path.join(dir, 'bin', process.platform === 'win32' ? 'java.exe' : 'java'));
   const bin = path.join(dir, 'temurin-25.jdk', 'Contents', 'Home', 'bin'); fs.mkdirSync(bin, { recursive: true });
   const java = path.join(bin, 'java'); fs.writeFileSync(java, 'fixture'); fs.chmodSync(java, 0o755);
   assert.equal(findJava({}, { platform: 'darwin', roots: [dir] }), java);
